@@ -597,3 +597,18 @@ body {
 .system-controls button:active {
     transform: translateY(1px);
 }
+
+/* System Timer */
+.system-timer {
+    margin-left: auto;  /* Empuja el timer hacia la derecha */
+    font-family: 'Courier New', monospace;
+    font-weight: bold;
+    font-size: 13px;
+    color: #2a6b6d;
+    background-color: #f0f0f0;
+    padding: 4px 8px;
+    border-radius: 4px;
+    border: 1px solid #ddd;
+    min-width: 70px;
+    text-align: center;
+}

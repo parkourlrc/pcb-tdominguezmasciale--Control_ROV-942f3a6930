@@ -9,6 +9,10 @@ import random
 from filters import Filter                          # Import the Filter class
 import subprocess                                   # Para el apagado y prendido de la raspi
 
+# Para medir el tiempo de ejecucion
+import datetime
+system_start_time = datetime.datetime.now()
+
 # Voy a hacer que sea ejecutable en otros entornos aparte de la Raspberry Pi
 # Para testing, y para que no se rompa si algo del hardware falla
 
@@ -142,6 +146,20 @@ def shutdown_raspberry():
 @app.route('/')
 def index():
     return render_template('index.html')
+
+
+# Agregar nueva ruta para obtener uptime del sistema
+@app.route('/system_uptime')
+def get_system_uptime():
+    elapsed = datetime.datetime.now() - system_start_time
+    hours = int(elapsed.total_seconds() // 3600)
+    minutes = int((elapsed.total_seconds() % 3600) // 60)
+    seconds = int(elapsed.total_seconds() % 60)
+    
+    return jsonify({
+        'uptime': f"{hours:02d}:{minutes:02d}:{seconds:02d}",
+        'total_seconds': int(elapsed.total_seconds())
+    })
 
 # Agregar nueva ruta para obtener estado del hardware
 @app.route('/hardware_status')

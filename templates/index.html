@@ -187,10 +187,11 @@
         <div class="right-column">
         
             <div class="connection-status card">
-                <!-- INDICADOR DE CONEXIÓN CON LA PÁGINA WEB -->
+                <!-- INDICADOR DE CONEXIÓN CON LA PÁGINA WEB + TIMER -->
                 <div class="status-header">
                     <span id="web-connection-indicator" class="status-indicator"></span>
                     <span id="web-connection-text">Conectando a servidor...</span>
+                    <span id="system-timer" class="system-timer">00:00:00</span>
                 </div>
                 
                 <!-- INDICADOR DE HARDWARE -->
@@ -919,6 +920,25 @@ async function updateHardwareStatus() {
 // Actualizar hardware cada 3 segundos
 setInterval(updateHardwareStatus, 3000);
 updateHardwareStatus(); // Llamada inicial
+</script>
+
+<script>
+// Actualizar el timer del sistema cada segundo
+async function updateSystemTimer() {
+    try {
+        const response = await fetch('/system_uptime');
+        const data = await response.json();
+        
+        const timerElement = document.getElementById('system-timer');
+        timerElement.textContent = data.uptime;
+    } catch (error) {
+        console.error('Error obteniendo uptime:', error);
+    }
+}
+
+// Actualizar cada 1 segundo
+setInterval(updateSystemTimer, 1000);
+updateSystemTimer(); // Llamada inicial
 </script>
 
 </body>
