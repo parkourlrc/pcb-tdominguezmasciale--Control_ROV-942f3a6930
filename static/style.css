@@ -229,9 +229,9 @@ body {
 }
 
 .switch-content {
-    display: flex; /* Para alinear botón y LED */
+    display: flex; /* Para alinear botï¿½n y LED */
     align-items: center; /* Centrar verticalmente */
-    gap: 10px; /* Espacio entre botón y LED */
+    gap: 10px; /* Espacio entre botï¿½n y LED */
 }
 
 .switch button {
@@ -298,7 +298,7 @@ body {
 
 .grafico-titulo,
 .grafico-titulo-motor {
-    font-size: 0.8em; /* Títulos más pequeños */
+    font-size: 0.8em; /* Tï¿½tulos mï¿½s pequeï¿½os */
     margin-bottom: 3px; /* Reducido el margen */
 }
 
@@ -339,7 +339,7 @@ body {
 }
 
 .datalogger h1 { /* Estilo para el encabezado h1 */
-    font-size: 1.2em; /* Reducir el tamaño de la fuente */
+    font-size: 1.2em; /* Reducir el tamaï¿½o de la fuente */
     margin-bottom: 10px; /* Reducir el margen inferior */
 }
 
@@ -399,12 +399,12 @@ body {
     border: 1px solid #ddd;
     border-radius: 4px;
     box-sizing: border-box;
-    order: 1; /* Asegura que el input esté antes de la unidad */
+    order: 1; /* Asegura que el input estï¿½ antes de la unidad */
 }
 
 .depth-input .unit {
     margin-left: 5px; /* Espacio entre el input y la unidad */
-    order: 2; /* Asegura que la unidad esté después del input */
+    order: 2; /* Asegura que la unidad estï¿½ despuï¿½s del input */
 }
 
 .unit {
@@ -427,7 +427,7 @@ body {
 
 
 
-/* Cámara - Manteniendo estilos base */
+/* Cï¿½mara - Manteniendo estilos base */
 .camera-container {
     width: 100%;
     background: #fff;
@@ -472,4 +472,128 @@ body {
 .camera-controls .button:disabled {
     background-color: #cccccc;
     cursor: not-allowed;
+}
+
+/* Connection Status - Mejorado */
+.connection-status {
+    padding: 12px;
+    margin-bottom: 15px;
+}
+
+.status-header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 10px;
+}
+
+.status-indicator {
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background-color: #ffb74d;
+    animation: pulse 2s infinite;
+    flex-shrink: 0; /* Evita que se encoja */
+}
+
+.status-indicator.connected {
+    background-color: #4CAF50;
+    animation: none;
+    box-shadow: 0 0 8px rgba(76, 175, 80, 0.5);
+}
+
+.status-indicator.error {
+    background-color: #f44336;
+    animation: none;
+    box-shadow: 0 0 8px rgba(244, 67, 54, 0.5);
+}
+
+@keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.5; }
+}
+
+#web-connection-text,
+#hardware-text {
+    font-weight: bold;
+    font-size: 13px;
+    color: #333;
+}
+
+/* Separador entre conexiÃ³n web y hardware */
+.status-header[style*="border-top"] {
+    border-top: 1px solid #e0e0e0 !important;
+}
+
+/* Hardware Errors */
+.hardware-errors {
+    background-color: #fff3cd;
+    border: 1px solid #ffc107;
+    border-radius: 4px;
+    padding: 10px;
+    margin: 12px 0;
+    max-height: 120px;
+    overflow-y: auto;
+    display: none;
+}
+
+.hardware-errors.show {
+    display: block;
+    animation: slideDown 0.3s ease;
+}
+
+@keyframes slideDown {
+    from {
+        opacity: 0;
+        max-height: 0;
+    }
+    to {
+        opacity: 1;
+        max-height: 120px;
+    }
+}
+
+.hardware-errors h4 {
+    margin: 0 0 8px 0;
+    color: #856404;
+    font-size: 12px;
+    font-weight: bold;
+}
+
+.hardware-error-item {
+    padding: 5px 8px;
+    margin: 3px 0;
+    background-color: #ffebcc;
+    border-left: 3px solid #ffc107;
+    font-size: 11px;
+    color: #856404;
+    border-radius: 2px;
+}
+
+.system-controls {
+    display: flex;
+    gap: 10px;
+    justify-content: center;
+    margin-top: 10px;
+}
+
+.system-controls button {
+    flex: 1;
+    background-color: #2a6b6d;
+    color: white;
+    border: none;
+    padding: 8px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 12px;
+    transition: background-color 0.3s, box-shadow 0.3s;
+}
+
+.system-controls button:hover {
+    background-color: #1f5153;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+}
+
+.system-controls button:active {
+    transform: translateY(1px);
 }

@@ -186,13 +186,27 @@
 
         <div class="right-column">
         
-                    <div class="depth-status">
-                        <span id="depth-sensor-status" class="status-ok">Conectado</span>
-                        <button id="reset" onclick="system_comand('reboot')">Reset</button>
-                        <button id="shutdown" onclick="system_comand('shutdown')">Shutdown</button>
-                    </div>
-                    
-    
+            <div class="connection-status card">
+                <!-- INDICADOR DE CONEXIÓN CON LA PÁGINA WEB -->
+                <div class="status-header">
+                    <span id="web-connection-indicator" class="status-indicator"></span>
+                    <span id="web-connection-text">Conectando a servidor...</span>
+                </div>
+                
+                <!-- INDICADOR DE HARDWARE -->
+                <div class="status-header" style="margin-top: 10px; border-top: 1px solid #ddd; padding-top: 10px;">
+                    <span id="hardware-indicator" class="status-indicator"></span>
+                    <span id="hardware-text">Verificando hardware...</span>
+                </div>
+                
+                <!-- ERRORES DE HARDWARE -->
+                <div id="hardware-errors" class="hardware-errors"></div>
+                
+                <div class="system-controls">
+                    <button id="reset" onclick="system_comand('reboot')">Reset</button>
+                    <button id="shutdown" onclick="system_comand('shutdown')">Shutdown</button>
+                </div>
+            </div>
                     
             <div class="pid-mode-control card">
                 <label for="pid-mode">Modo PID:</label>
@@ -816,6 +830,95 @@ function system_comand(comando) {
     alert('Error al enviar el comando "' + comando + '": ' + error);
   });
 }
+</script>
+
+<script>
+let serverConnectionActive = false; // Rastrear si el servidor responde
+
+// Verificar conexión con el servidor (cada 2 segundos)
+setInterval(() => {
+    fetch('/hardware_status', { 
+        method: 'GET',
+        cache: 'no-cache'
+    })
+    .then(response => {
+        if (response.ok) {
+            serverConnectionActive = true;
+            updateWebConnectionStatus(true);
+        } else {
+            serverConnectionActive = false;
+            updateWebConnectionStatus(false);
+        }
+    })
+    .catch(error => {
+        serverConnectionActive = false;
+        updateWebConnectionStatus(false);
+    });
+}, 2000);
+
+// Actualizar indicador de conexión WEB
+function updateWebConnectionStatus(isConnected) {
+    const indicator = document.getElementById('web-connection-indicator');
+    const text = document.getElementById('web-connection-text');
+    
+    if (isConnected) {
+        indicator.className = 'status-indicator connected';
+        text.textContent = 'Conectado a servidor';
+    } else {
+        indicator.className = 'status-indicator error';
+        text.textContent = 'Desconectado del servidor';
+    }
+}
+
+// Verificar estado del HARDWARE (cada 3 segundos)
+async function updateHardwareStatus() {
+    try {
+        const response = await fetch('/hardware_status');
+        const hardwareStatus = await response.json();
+        
+        const indicator = document.getElementById('hardware-indicator');
+        const text = document.getElementById('hardware-text');
+        const errorsContainer = document.getElementById('hardware-errors');
+        
+        // Detectar hardware faltante
+        const missingHardware = [];
+        if (!hardwareStatus.gpio) missingHardware.push('GPIO');
+        if (!hardwareStatus.motors) missingHardware.push('Motores (ESC)');
+        if (!hardwareStatus.pigpio) missingHardware.push('Pigpio');
+        if (!hardwareStatus.mpu6050) missingHardware.push('MPU6050 (IMU)');
+        if (!hardwareStatus.adc) missingHardware.push('ADC');
+        
+        // Actualizar indicador de HARDWARE
+        if (missingHardware.length === 0) {
+            indicator.className = 'status-indicator connected';
+            text.textContent = 'Todo el hardware conectado';
+            errorsContainer.classList.remove('show');
+        } else {
+            indicator.className = 'status-indicator error';
+            text.textContent = `⚠️ ${missingHardware.length} componente(s) faltante(s)`;
+            
+            // Mostrar detalles de errores
+            errorsContainer.innerHTML = '<h4>Hardware Faltante:</h4>';
+            missingHardware.forEach(item => {
+                const div = document.createElement('div');
+                div.className = 'hardware-error-item';
+                div.textContent = `⚠️ ${item}`;
+                errorsContainer.appendChild(div);
+            });
+            errorsContainer.classList.add('show');
+        }
+    } catch (error) {
+        // Si no se puede conectar, mostrar error
+        const indicator = document.getElementById('hardware-indicator');
+        const text = document.getElementById('hardware-text');
+        indicator.className = 'status-indicator error';
+        text.textContent = 'Error verificando hardware';
+    }
+}
+
+// Actualizar hardware cada 3 segundos
+setInterval(updateHardwareStatus, 3000);
+updateHardwareStatus(); // Llamada inicial
 </script>
 
 </body>

@@ -1,5 +1,9 @@
-import spidev
-import pigpio
+try:
+    import spidev
+    import pigpio
+except:
+    pass
+
 import time
 
 class ADC:

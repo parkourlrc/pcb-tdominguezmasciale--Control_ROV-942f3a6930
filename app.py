@@ -2,30 +2,69 @@ import logging
 import threading
 import time
 from queue import Queue
-from ServoESC import ServoESC
 from flask import Flask, request, render_template, jsonify
-from adc import ADC
 from pid import PID
-import RPi.GPIO as GPIO
 import math
 import random
-import pigpio
-from mpu6050 import MPU6050
-from filters import Filter  # Import the Filter class
+from filters import Filter                          # Import the Filter class
+import subprocess                                   # Para el apagado y prendido de la raspi
 
+# Voy a hacer que sea ejecutable en otros entornos aparte de la Raspberry Pi
+# Para testing, y para que no se rompa si algo del hardware falla
 
-import subprocess            # Para el apagado y prendido de la raspi
+# Hardware status tracking
+hardware_status = {
+    "gpio": False,
+    "motors": False,
+    "pigpio": False,
+    "mpu6050": False,
+    "adc": False
+}
 
+try:
+    import RPi.GPIO as GPIO
+    import pigpio
+    Hardware = True
+    hardware_status["gpio"] = True
+except:
+    Hardware = False
+    hardware_status["gpio"] = False
 
-#Para la camara, pero la cambio para que sea por servo tambien
-#from stepper import StepperMotor
+try:
+    escMDI = ServoESC(pin=12)
+    escMDD = ServoESC(pin=19)
+    escMS = ServoESC(pin=13)
+    escMaux = ServoESC(pin=18)
+    hardware_status["motors"] = True
+except Exception as e:
+    hardware_status["motors"] = False
+    print(f"Error inicializando motores: {e}")
 
-# GPIO configuration
-GPIO.setmode(GPIO.BCM)
-OUTPUT_PINS = [5, 6, 16, 26]
-for pin in OUTPUT_PINS:
-    GPIO.setup(pin, GPIO.OUT)
-    GPIO.output(pin, GPIO.LOW)
+try:
+    pi = pigpio.pi()
+    if not pi.connected:
+        hardware_status["pigpio"] = False
+        print("Error: No se pudo conectar a pigpio")
+    else:
+        hardware_status["pigpio"] = True
+except Exception as e:
+    hardware_status["pigpio"] = False
+    print(f"Error pigpio: {e}")
+
+try:
+    mpu = MPU6050(pi)
+    mpu.calibrate()
+    hardware_status["mpu6050"] = True
+except Exception as e:
+    hardware_status["mpu6050"] = False
+    print(f"Error inicializando MPU6050: {e}")
+
+try:
+    adc = ADC(pi, cs_pin=8, vref=5)
+    hardware_status["adc"] = True
+except Exception as e:
+    hardware_status["adc"] = False
+    print(f"Error inicializando ADC: {e}")
 
 # Flask app
 app = Flask(__name__)
@@ -34,25 +73,6 @@ app = Flask(__name__)
 gamepad_data_queue = Queue()
 prof_lock = threading.Lock()
 pid_lock = threading.Lock()
-
-# Motor instances
-escMDI = ServoESC(pin=12)
-escMDD = ServoESC(pin=19)
-escMS = ServoESC(pin=13)
-
-escMaux = ServoESC(pin=18)
-#velo_supant = 0
-
-pi = pigpio.pi()
-if not pi.connected:
-    print("Error: No se pudo conectar a pigpio")
-    exit()
-
-# Crear dispositivos
-mpu = MPU6050(pi)
-adc = ADC(pi, cs_pin=8, vref=5)  # Ejemplo con CS en GPIO8
-
-mpu.calibrate()
 
 # Gamepad state
 gamepad_state = {
@@ -102,7 +122,6 @@ def sensor_update_thread():
             prof_act = read_depth_sensor()
         time.sleep(0.1)
 
-
 def reboot_raspberry():
     """Reinicia la Raspberry Pi."""
     try:
@@ -119,11 +138,15 @@ def shutdown_raspberry():
     except subprocess.CalledProcessError as e:
         print(f"Error al intentar apagar: {e}")
 
-
 # Web routes
 @app.route('/')
 def index():
     return render_template('index.html')
+
+# Agregar nueva ruta para obtener estado del hardware
+@app.route('/hardware_status')
+def get_hardware_status():
+    return jsonify(hardware_status)
 
 @app.route("/gamepad_data", methods=["POST"])
 def handle_gamepad_data():
@@ -132,7 +155,6 @@ def handle_gamepad_data():
         gamepad_state.update(data)
         gamepad_data_queue.put(data)
     return jsonify({"status": "success"})
-
 
 @app.route("/system_comand", methods=["POST"])
 def  system_comand_control():
@@ -163,7 +185,6 @@ def  system_comand_control():
         escMDD.set_speed(output_speedRF)
         escMaux.set_speed(output_speedMaux)
         time.sleep(0.1)                   #Para dar un momento a asentar al motor al apagar
-        print("Filtrado ", i)
         i = i+1
         
     if data == "shutdown":
@@ -221,32 +242,52 @@ def toggle_pid():
     pid_active = not pid_active
     return jsonify({'status': 'on' if pid_active else 'off'})
 
-
+# Modificar ruta get_all_data para manejar errores sin crashes
 @app.route('/get_all_data')
 def get_all_data():
     try:
-        mpu.update_accel_gyro()
-        angles = mpu.get_angles()
-        with prof_lock:
-            depth = prof_act
-        motores = {
+        result = {
+            'pitch': 0,
+            'roll': 0,
+            'depth': 0,
+            'motores': {
+                'motor1': 0,
+                'motor2': 0,
+                'motor3': 0,
+                'motor4': 0
+            },
+            'connected': True,
+            'hardware_status': hardware_status
+        }
+        
+        if hardware_status["mpu6050"]:
+            try:
+                mpu.update_accel_gyro()
+                angles = mpu.get_angles()
+                result['pitch'] = angles['pitch']
+                result['roll'] = angles['roll']
+            except Exception as e:
+                print(f"Error leyendo MPU6050: {e}")
+        
+        if hardware_status["adc"]:
+            with prof_lock:
+                result['depth'] = prof_act
+        
+        result['motores'] = {
             'motor1': left_filter.value,
             'motor2': right_filter.value,
             'motor3': depth_filter.value,
             'motor4': aux_filter.value
         }
         
-        #print("Data out", angles, depth, motores)
-        return jsonify({
-            'pitch': angles['pitch'],
-            'roll': angles['roll'],
-            'depth': depth,
-            'motores': motores,
-            'connected': True
-        })
+        return jsonify(result)
     except Exception as e:
-        #print("Error data", e)
-        return jsonify({'error': str(e), 'connected': False}), 500
+        print(f"Error en get_all_data: {e}")
+        return jsonify({
+            'error': str(e),
+            'connected': False,
+            'hardware_status': hardware_status
+        }), 500
 
 
 # Modo pid, estabilidad o de ir a profundidad
@@ -273,7 +314,6 @@ def set_depth():
 #Constante de escalado motores, para que vayan hasta el __%
 MOTORS_PROP = 0.75 #Pero lo puedo limitar en el filtro
 
-
 #Definicion de filtros
 left_filter = Filter(alpha=0.5, max_delta=1.5, min_value=-75, max_value=75, dead_zone=1)
 right_filter = Filter(alpha=0.5, max_delta=1.5, min_value=-75, max_value=75, dead_zone=1)
@@ -293,7 +333,6 @@ def gamepad_processing_thread():
             logging.error(f"Gamepad error: {e}")
 
 def motor_control_thread():
-    #global velo_supant #No uso esta variable
     while True:
         try:
             with gamepad_data_queue.mutex:
@@ -313,8 +352,6 @@ def motor_control_thread():
 
             left_motor = left_filter.update(left_target * 100)
             right_motor = right_filter.update(right_target * 100)
-            #print("left motor" , left_motor )
-            #print("right motor" , right_motor )
             
             escMDI.set_speed(left_motor)
             escMDD.set_speed(right_motor)
@@ -323,13 +360,10 @@ def motor_control_thread():
             RT = current_state["triggers"]["RT"]*0.25
             
             if not pid_active:
-                #print("No Pid")
-                #print("LT:", LT, "RT:", RT) 
                 #if math.sqrt(LT**2 + RT**2) > 0.001:
                 target_speed = (-LT if LT > RT else RT) * 100
                 output_speed = depth_filter.update(target_speed)
                 escMS.set_speed(output_speed)
-                #print("Out speed ", output_speed)
                 
             rx = current_state['right_joystick']['x']
             if abs(rx) > 0.7:
@@ -341,7 +375,8 @@ def motor_control_thread():
                 
             time.sleep(0.02)
         except Exception as e:
-            logging.error(f"Motor control error: {e}")
+            #logging.error(f"Motor control error: {e}")
+            pass
 
 def pid_act():
     global prof_act

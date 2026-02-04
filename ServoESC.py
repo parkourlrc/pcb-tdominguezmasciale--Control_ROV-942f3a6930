@@ -1,6 +1,9 @@
-from gpiozero import Servo
-from gpiozero.pins.pigpio import PiGPIOFactory
 
+try:
+    from gpiozero import Servo
+    from gpiozero.pins.pigpio import PiGPIOFactory
+except:
+    pass
 
 class ServoESC:
     def __init__(self, pin, min_pulse_width=0.5, max_pulse_width=2.5):

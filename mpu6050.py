@@ -1,4 +1,9 @@
-import pigpio
+try:
+    import pigpio
+except:
+    pass
+
+
 import math
 import time
 
