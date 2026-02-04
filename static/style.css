@@ -1,0 +1,475 @@
+body {
+    margin: 0;
+    height: 100vh;
+    overflow: hidden;
+    font-family: 'Arial', sans-serif;
+}
+
+.container {
+    display: grid;
+    grid-template-columns: 300px 350px 1fr;
+    height: 100vh;
+    gap: 15px;
+    padding: 15px;
+    box-sizing: border-box;
+}
+
+.card {
+    background: #fff;
+    border-radius: 8px;
+    padding: 10px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+    margin-bottom: 10px;
+    overflow: hidden;
+}
+
+
+/* Ajuste espacio columna izquierda */
+.left-column {
+    gap: 18px;
+    min-height: 95vh;
+    padding-right: 15px;
+}
+
+/* Formulario PID */
+#pid-form.centered-form {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+    padding: 10px 0;
+}
+
+.input-group {
+    display: flex;
+    align-items: center;
+    width: 85%;
+    margin: 2px 0;
+    gap: 5px;
+}
+
+.input-group label {
+    flex: 0 0 50px;
+    font-family: 'Arial', sans-serif;
+    font-size: 14px;
+    color: #333;
+}
+
+.input-group input {
+    width: 100px;
+    padding: 8px;
+    border: 1px solid #ccc;
+    border-radius: 4px;
+    font-family: 'Arial', sans-serif;
+}
+
+.status-message {
+    font-family: 'Arial', sans-serif;
+    font-size: 13px;
+    padding: 0;
+    margin: 0;
+    border-radius: 4px;
+    width: 85%;
+    text-align: center;
+    max-height: 0;
+    opacity: 0;
+    overflow: hidden;
+    transition: all 0.3s ease;
+}
+
+.status-message.visible {
+    padding: 8px 12px;
+    margin: 8px 0;
+    max-height: 50px;
+    opacity: 1;
+}
+
+.status-success {
+    background-color: #e8f5e9;
+    color: #2e7d32;
+    border: 1px solid #a5d6a7;
+}
+
+.status-error {
+    background-color: #ffebee;
+    color: #c62828;
+    border: 1px solid #ef9a9a;
+}
+
+/* Controles PID */
+#toggle-pid-controls,
+#toggle-pid {
+    background-color: #2a6b6d;
+    color: white;
+    border: none;
+    padding: 10px 15px;
+    cursor: pointer;
+    border-radius: 5px;
+    width: 100%;
+    margin-bottom: 10px;
+    text-align: center;
+    transition: background-color 0.3s ease;
+}
+
+#toggle-pid-controls:hover,
+#toggle-pid:hover {
+    background-color: #1f5153;
+}
+
+#pid-controls-container {
+    transition: all 0.3s ease;
+    overflow: hidden;
+    max-height: 300px;
+}
+
+#pid-controls-container.collapsed {
+    max-height: 0;
+    opacity: 0;
+    padding: 0;
+    margin: 0;
+}
+
+#pid-controls-container .input-group label,
+#pid-controls-container .input-group input,
+#pid-controls-container button {
+    font-size: 14px;
+    padding: 5px;
+    margin: 5px 0;
+    box-sizing: border-box;
+}
+
+#pid-controls-container .input-group input {
+    border: 1px solid #ccc;
+    border-radius: 3px;
+}
+
+/* Tabla de Lecturas */
+.sensor-readings {
+    margin-top: 0;
+    padding-bottom: 5px;
+}
+
+.sensor-readings table {
+    width: 100%;
+    border-collapse: collapse;
+    table-layout: fixed;
+}
+
+.sensor-readings th,
+.sensor-readings td {
+    border: 1px solid #ddd;
+    padding: 8px;
+    text-align: left;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.sensor-readings th {
+    background-color: #f2f2f2;
+}
+
+/* Estilo para el estado del PID */
+#pid-status-text {
+    text-align: center;
+    margin-top: 10px;
+}
+
+#pid-status-value {
+    font-weight: bold;
+}
+
+#pid-status-value.pid-on {
+    color: #4CAF50; /* Verde */
+}
+
+
+#pid-status-value.pid-off {
+    color: #000; /* Negro */
+}
+
+
+/* Estado del Gamepad */
+.gamepad-status {
+    flex: 1;
+    overflow-y: auto;
+}
+
+
+/* Control de Salidas */
+/* Columna Central */
+.middle-column {
+    display: flex;
+    flex-direction: column;
+    gap: 15px;
+    overflow-y: auto;
+    padding-right: 10px;
+    width: 350px;
+}
+
+/* Control de Salidas */
+.switch-container {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr); /* Dos columnas */
+    gap: 10px;
+}
+
+.switch {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    position: relative;
+    width: 100%;
+}
+
+.switch label {
+    font-size: 14px;
+    margin-bottom: 5px;
+}
+
+.switch-content {
+    display: flex; /* Para alinear botón y LED */
+    align-items: center; /* Centrar verticalmente */
+    gap: 10px; /* Espacio entre botón y LED */
+}
+
+.switch button {
+    background-color: #2a6b6d;
+    color: white;
+    border: none;
+    padding: 8px 12px;
+    cursor: pointer;
+    border-radius: 5px;
+    transition: background-color 0.3s ease;
+}
+
+.switch button:hover {
+    background-color: #1f5153;
+}
+
+.gpio-status {
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background-color: #ccc;
+    transition: background-color 0.3s ease, box-shadow 0.3s ease;
+    margin-top: 5px;
+    background-color: #ccc; /* Color por defecto (apagado) */
+}
+
+.gpio-status.active {
+    background-color: #00ff00;
+    box-shadow: 0 0 5px #00ff00;
+}
+
+/* Barras */
+.graficos {
+    display: flex;
+    justify-content: space-around;
+    margin-bottom: 10px; /* Reducido el margen */
+}
+
+.grafico {
+    width: 60px;
+    text-align: center;
+}
+
+.barra-vertical {
+    width: 15px;
+    height: 80px;
+    background-color: #eee;
+    margin: 5px auto; /* Reducido el margen */
+    position: relative;
+}
+
+.relleno {
+    position: absolute;
+    left: 0;
+    width: 100%;
+    background-color: #4CAF50;
+    transition: height 0.3s ease;
+}
+
+.valor-pequeno {
+    font-size: 0.7em;
+    margin-top: 2px; /* Reducido el margen */
+}
+
+.grafico-titulo,
+.grafico-titulo-motor {
+    font-size: 0.8em; /* Títulos más pequeños */
+    margin-bottom: 3px; /* Reducido el margen */
+}
+
+/* Datalogger */
+
+.datalogger-controls button:disabled {
+    background-color: #cccccc !important;
+    cursor: not-allowed !important;
+}
+
+.datalogger-controls {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-around;
+}
+
+.datalogger-controls .button-group {
+    display: flex;
+    flex-direction: row;
+    gap: 10px;
+    width: 100%;
+    justify-content: center;
+    margin-bottom: 20px;
+}
+
+.datalogger-controls button {
+    background-color: #2a6b6d;
+    color: white;
+    border: none;
+    padding: 8px 12px;
+    cursor: pointer;
+    border-radius: 5px;
+    transition: background-color 0.3s ease;
+}
+
+.datalogger-controls button:hover {
+    background-color: #1f5153;
+}
+
+.datalogger h1 { /* Estilo para el encabezado h1 */
+    font-size: 1.2em; /* Reducir el tamaño de la fuente */
+    margin-bottom: 10px; /* Reducir el margen inferior */
+}
+
+/* === Columna Derecha === */
+.right-column {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    height: calc(100vh - 30px);
+    overflow: hidden;
+    flex: 1;
+    min-width: 400px;
+}
+/* Estilos para el selector de modo PID */
+.pid-mode-control.card {
+    padding: 8px;
+    margin-bottom: 15px;
+    background-color: transparent;
+    border-radius: 8px;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+    display: flex;
+    align-items: center;
+}
+
+.pid-mode-control label {
+    margin-right: 10px;
+    margin-bottom: 0;
+    font-weight: bold;
+    order: 1;
+    font-size: 14px;
+}
+
+.pid-mode-control select {
+    flex-grow: 1;
+    padding: 8px;
+    border: 1px solid #ddd;
+    border-radius: 4px;
+    box-sizing: border-box;
+    order: 2;
+}
+
+/* Estilos para el selector de profundidad deseada */
+.depth-input.card {
+    padding: 8px;
+    margin-left: 20px;
+    background-color: transparent;
+    border-radius: 8px;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+    display: flex;
+    align-items: center;
+    order: 3;
+}
+
+.depth-input input[type="number"] {
+    flex-grow: 1;
+    padding: 8px;
+    border: 1px solid #ddd;
+    border-radius: 4px;
+    box-sizing: border-box;
+    order: 1; /* Asegura que el input esté antes de la unidad */
+}
+
+.depth-input .unit {
+    margin-left: 5px; /* Espacio entre el input y la unidad */
+    order: 2; /* Asegura que la unidad esté después del input */
+}
+
+.unit {
+    font-size: 0.5em;
+    color: #666;
+}
+
+.depth-status {
+    font-size: 0.9em;
+    font-weight: bold;  
+}
+
+.status-ok {
+    color: #4CAF50;  /* Mantenido */
+}
+
+.status-error {
+    color: #F44336;  /* Mantenido */
+}
+
+
+
+/* Cámara - Manteniendo estilos base */
+.camera-container {
+    width: 100%;
+    background: #fff;
+    border-radius: 1px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+    overflow: visible;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    flex-grow: 1;
+}
+
+.camera-container img {
+    width: 100%;
+    height: 100%;
+    min-height: 300px;
+    object-fit: contain;
+    border-radius: 2px;
+}
+
+.camera-controls {
+    display: flex;
+    gap: 10px;
+    justify-content: center;
+    padding-bottom: 10px;
+}
+
+.camera-controls .button {
+    background-color: #2a6b6d;
+    color: white;
+    border: none;
+    padding: 8px 12px;
+    border-radius: 5px;  
+    cursor: pointer;
+    transition: background-color 0.3s ease;
+}
+
+.camera-controls .button:hover {
+    background-color: #1f5153;
+}
+
+.camera-controls .button:disabled {
+    background-color: #cccccc;
+    cursor: not-allowed;
+}
