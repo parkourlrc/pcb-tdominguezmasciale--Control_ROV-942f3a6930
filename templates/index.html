@@ -175,7 +175,7 @@
                     </div>
                     <div class="interval-control">
                         <label>Intervalo (segundos):</label>
-                        <input type="number" id="sampling-interval" min="0.1" max="60" step="0.1" value="1">
+                        <input type="number" id="sampling-interval" min="0.5" max="60" step="0.1" value="1">
                     </div>
                     <div class="status">
                         <p id="data-count">Datos recopilados: 0</p> 
@@ -706,12 +706,35 @@ stopRecordBtn.addEventListener('click', () => {
 </script>
     
 <script>
+/* 1) Obtener uptime una vez y luego actualizar localmente cada segundo */
+let serverStartSeconds = null;
+async function initUptime() {
+    try {
+        const r = await fetch('/system_uptime');
+        const d = await r.json();
+        // guardar total_seconds y usar contador local
+        serverStartSeconds = d.total_seconds;
+        document.getElementById('system-timer').textContent = d.uptime;
+        // incrementar localmente cada segundo sin pedir al servidor
+        setInterval(() => {
+            serverStartSeconds += 1;
+            const hours = Math.floor(serverStartSeconds/3600).toString().padStart(2,'0');
+            const minutes = Math.floor((serverStartSeconds%3600)/60).toString().padStart(2,'0');
+            const seconds = (serverStartSeconds%60).toString().padStart(2,'0');
+            document.getElementById('system-timer').textContent = `${hours}:${minutes}:${seconds}`;
+        }, 1000);
+    } catch (e) {
+        console.error('No se pudo obtener uptime inicial:', e);
+    }
+}
+initUptime();
+
+/* 2) Reducir frecuencia de updateAllData (ej. 100-200ms) */
 function updateAllData() {
     fetch('/get_all_data')
         .then(response => response.json())
         .then(data => {
             if (!data.error && data.connected) {
-                // Actualizar graficos de barra.
                 actualizarBarraVertical('pitch-barra', 'pitch-valor', data.pitch, -90, 90);
                 actualizarBarraVertical('roll-barra', 'roll-valor', data.roll, -90, 90);
                 actualizarBarraVertical('profundidad-barra', 'profundidad-valor', data.depth, 0, 10);
@@ -719,43 +742,14 @@ function updateAllData() {
                 actualizarBarraVertical('motor2-barra', 'motor2-valor', data.motores.motor2, -100, 100);
                 actualizarBarraVertical('motor3-barra', 'motor3-valor', data.motores.motor3, -100, 100);
                 actualizarBarraVertical('motor4-barra', 'motor4-valor', data.motores.motor4, -100, 100);
-            } else {
-                const statusElement = document.getElementById('depth-sensor-status');
-                statusElement.className = 'status-error';
-                statusElement.textContent = 'Error de conexion';
             }
         })
-        .catch(error => {
-            console.error('Error obteniendo datos:', error);
-            const statusElement = document.getElementById('depth-sensor-status');
-            statusElement.className = 'status-error';
-            statusElement.textContent = 'Error de conexion';
-        });
+        .catch(error => console.error('Error obteniendo datos:', error));
 }
 
-function actualizarBarraVertical(idBarra, idValor, valor, min, max) {
-    const barra = document.getElementById(idBarra);
-    const relleno = barra.querySelector('.relleno');
-    const valorElemento = document.getElementById(idValor);
-
-    let porcentaje;
-    if (min < 0 && max > 0) { // Rango +/- (pitch, roll, motores)
-        porcentaje = (valor / (max - min)) * 100;
-        relleno.style.height = Math.abs(porcentaje) + '%';
-        relleno.style.top = porcentaje < 0 ? '50%' : 'auto';
-        relleno.style.bottom = porcentaje >= 0 ? '50%' : 'auto';
-    } else { // Rango positivo (profundidad)
-        porcentaje = ((valor - min) / (max - min)) * 100; // Corregido para rangos positivos
-        relleno.style.height = porcentaje + '%';
-        relleno.style.top = 'auto';
-        relleno.style.bottom = '0';
-    }
-    valorElemento.textContent = valor.toFixed(2);
-}
-
-// Actualizar cada 50 milisegundos
-setInterval(updateAllData, 50);
-updateAllData(); // Llamada inicial
+// Llamar cada 100-200ms en vez de 50ms
+setInterval(updateAllData, 150);
+updateAllData();
 </script>
 
 
@@ -922,24 +916,6 @@ setInterval(updateHardwareStatus, 3000);
 updateHardwareStatus(); // Llamada inicial
 </script>
 
-<script>
-// Actualizar el timer del sistema cada segundo
-async function updateSystemTimer() {
-    try {
-        const response = await fetch('/system_uptime');
-        const data = await response.json();
-        
-        const timerElement = document.getElementById('system-timer');
-        timerElement.textContent = data.uptime;
-    } catch (error) {
-        console.error('Error obteniendo uptime:', error);
-    }
-}
-
-// Actualizar cada 1 segundo
-setInterval(updateSystemTimer, 1000);
-updateSystemTimer(); // Llamada inicial
-</script>
 
 </body>
 </html>

@@ -103,9 +103,7 @@ pid_prof = PID(0, 0, 0, 0, 0)
 
 pid_mode = 'estabilizar'  # Modo inicial
 
-# Sensor simulation Cambiar por lectura del sensor real, ADC0 y convertir a presion y profundidad 
 def read_depth_sensor():
-    #return random.uniform(4.5, 5.5)
     
     voltage = adc.convert_to_voltage(adc.read_channel(0))
     # Formula del sensor: Vout = 5*(0.009P + 0.04)
@@ -119,28 +117,17 @@ def read_depth_sensor():
     profundidad = p_kpa / 9.81  # 1m agua = 9.81 kPa
     return profundidad
 
-def sensor_update_thread():
-    global prof_act
-    while True:
-        with prof_lock:
-            prof_act = read_depth_sensor()
-        time.sleep(0.1)
-
-def reboot_raspberry():
-    """Reinicia la Raspberry Pi."""
-    try:
-        print("Comando de reboot enviado.")
-        subprocess.run(["sudo", "reboot"], check=True)
-    except subprocess.CalledProcessError as e:
-        print(f"Error al intentar reiniciar: {e}")
-
-def shutdown_raspberry():
-    """Apaga la Raspberry Pi de forma segura."""
-    try:
-        print("Comando de apagado enviado.")
-        subprocess.run(["sudo", "shutdown", "-h", "now"], check=True)
-    except subprocess.CalledProcessError as e:
-        print(f"Error al intentar apagar: {e}")
+# Nuevo cache compartido para lecturas rápidas desde la página
+# Siempre leo en backend y cuando solicita mando el último valor en vez de leer en el momento
+cached_data = {
+    'pitch': 0.0,
+    'roll': 0.0,
+    'depth': 0.0,
+    'adc_channels': {f'channel_{i}': 0.0 for i in range(8)},
+    'motores': {
+        'motor1': 0, 'motor2': 0, 'motor3': 0, 'motor4': 0
+    }
+}
 
 # Web routes
 @app.route('/')
@@ -226,13 +213,30 @@ def update_pid():
     except Exception as e:
         return jsonify({"status": "error", "message": str(e)}), 500
 
+
 @app.route("/read_all")
 def read_all_channels():
     try:
-        readings = {f"channel_{i}": adc.convert_to_voltage(adc.read_channel(i)) for i in range(8)}
-        return jsonify(readings)
+        return jsonify(cached_data['adc_channels']) # Retorna los valores cacheados
     except Exception as e:
-        return jsonify({"error": str(e)})
+        return jsonify({"error": str(e)}), 500
+
+@app.route('/get_all_data')
+def get_all_data():
+    try:
+        result = {
+            # Devuelve los datos cacheados
+            'pitch': cached_data['pitch'],
+            'roll': cached_data['roll'],
+            'depth': cached_data['depth'],
+            'motores': cached_data['motores'],
+            'connected': True,
+            'hardware_status': hardware_status
+        }
+        return jsonify(result)
+    except Exception as e:
+        logging.error(f"Error en get_all_data: {e}")
+        return jsonify({'error': str(e), 'connected': False}), 500
 
 @app.route("/toggle", methods=["POST"])
 def toggle_pin():
@@ -259,53 +263,6 @@ def toggle_pid():
         # En modo profundidad, set_prof ya esta establecido
     pid_active = not pid_active
     return jsonify({'status': 'on' if pid_active else 'off'})
-
-# Modificar ruta get_all_data para manejar errores sin crashes
-@app.route('/get_all_data')
-def get_all_data():
-    try:
-        result = {
-            'pitch': 0,
-            'roll': 0,
-            'depth': 0,
-            'motores': {
-                'motor1': 0,
-                'motor2': 0,
-                'motor3': 0,
-                'motor4': 0
-            },
-            'connected': True,
-            'hardware_status': hardware_status
-        }
-        
-        if hardware_status["mpu6050"]:
-            try:
-                mpu.update_accel_gyro()
-                angles = mpu.get_angles()
-                result['pitch'] = angles['pitch']
-                result['roll'] = angles['roll']
-            except Exception as e:
-                print(f"Error leyendo MPU6050: {e}")
-        
-        if hardware_status["adc"]:
-            with prof_lock:
-                result['depth'] = prof_act
-        
-        result['motores'] = {
-            'motor1': left_filter.value,
-            'motor2': right_filter.value,
-            'motor3': depth_filter.value,
-            'motor4': aux_filter.value
-        }
-        
-        return jsonify(result)
-    except Exception as e:
-        print(f"Error en get_all_data: {e}")
-        return jsonify({
-            'error': str(e),
-            'connected': False,
-            'hardware_status': hardware_status
-        }), 500
 
 
 # Modo pid, estabilidad o de ir a profundidad
@@ -341,6 +298,67 @@ aux_filter = Filter(alpha=0.5, max_delta=1.5, min_value=-95, max_value=95, dead_
 
 
 # Thread functions
+
+# Thread que actualiza ADC y profundidad periódicamente (usa prof_lock si es necesario)
+# Actualiza cada 100 ms el ADC y la profundidad actual
+def sensor_update_thread():
+    """
+    Thread único que actualiza todos los sensores.
+    - MPU: cada 20ms (~50 Hz)
+    - ADC + Profundidad: cada 5 ciclos (100ms)
+    - Motores: cada 5 ciclos (100ms)
+    """
+    global prof_act, cached_data
+    
+    mpu_counter = 0
+    adc_counter = 0
+    
+    while True:
+        try:
+            # ========== MPU: cada 20ms ==========
+            if hardware_status.get("mpu6050"):
+                try:
+                    mpu.update_accel_gyro()
+                    angles = mpu.get_angles()
+                    cached_data['pitch'] = angles.get('pitch', cached_data['pitch'])
+                    cached_data['roll'] = angles.get('roll', cached_data['roll'])
+                except Exception as e:
+                    logging.debug(f"MPU read error: {e}")
+            
+            # ========== ADC + Profundidad: cada 5 ciclos (100ms) ==========
+            if adc_counter % 5 == 0:
+                if hardware_status.get("adc") and 'adc' in globals():
+                    try:
+                        # Leer todos los canales ADC
+                        for i in range(8):
+                            v = adc.convert_to_voltage(adc.read_channel(i))
+                            cached_data['adc_channels'][f'channel_{i}'] = v
+                        
+                        # Leer profundidad (está en channel_0)
+                        prof = read_depth_sensor()
+                        with prof_lock:
+                            prof_act = prof
+                        cached_data['depth'] = prof
+                    except Exception as e:
+                        logging.error(f"ADC/Depth read error: {e}")
+            
+            # ========== Motores: cada 5 ciclos (100ms) ==========
+            if adc_counter % 5 == 0:
+                cached_data['motores'] = {
+                    'motor1': left_filter.value,
+                    'motor2': right_filter.value,
+                    'motor3': depth_filter.value,
+                    'motor4': aux_filter.value
+                }
+            
+            # Incrementar contadores
+            adc_counter += 1
+            
+        except Exception as e:
+            logging.error(f"sensor_update_thread error: {e}")
+        
+        # Dormir 20ms (base común para ambas actualizaciones)
+        time.sleep(0.02)
 
 def gamepad_processing_thread():
     while True:
@@ -432,7 +450,7 @@ def start_threads():
         threading.Thread(target=gamepad_processing_thread, daemon=True),
         threading.Thread(target=motor_control_thread, daemon=True),
         threading.Thread(target=pid_act, daemon=True),
-        threading.Thread(target=sensor_update_thread, daemon=True)
+        threading.Thread(target=sensor_update_thread, daemon=True),
     ]
     for t in threads:
         t.start()
@@ -440,4 +458,4 @@ def start_threads():
 
 if __name__ == "__main__":
     start_threads()
-    app.run(host='0.0.0.0', port=5000, debug=False)
+    app.run(host='0.0.0.0', port=5000, debug=False, threaded=True)
