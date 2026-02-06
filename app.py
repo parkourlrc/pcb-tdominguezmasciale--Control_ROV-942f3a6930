@@ -9,6 +9,17 @@ import random
 from filters import Filter                          # Import the Filter class
 import subprocess                                   # Para el apagado y prendido de la raspi
 
+# Configurar logging
+logging.basicConfig(
+    level=logging.INFO,
+    format='%(asctime)s - %(levelname)s - %(message)s'
+)
+
+from ServoESC import ServoESC
+from mpu6050 import MPU6050
+from adc import ADC
+
+
 # Para medir el tiempo de ejecucion
 import datetime
 system_start_time = datetime.datetime.now()
@@ -42,18 +53,18 @@ try:
     hardware_status["motors"] = True
 except Exception as e:
     hardware_status["motors"] = False
-    print(f"Error inicializando motores: {e}")
+    #print(f"Error inicializando motores: {e}")
 
 try:
     pi = pigpio.pi()
     if not pi.connected:
         hardware_status["pigpio"] = False
-        print("Error: No se pudo conectar a pigpio")
+        #print("Error: No se pudo conectar a pigpio")
     else:
         hardware_status["pigpio"] = True
 except Exception as e:
     hardware_status["pigpio"] = False
-    print(f"Error pigpio: {e}")
+    #print(f"Error pigpio: {e}")
 
 try:
     mpu = MPU6050(pi)
@@ -61,14 +72,22 @@ try:
     hardware_status["mpu6050"] = True
 except Exception as e:
     hardware_status["mpu6050"] = False
-    print(f"Error inicializando MPU6050: {e}")
+    #print(f"Error inicializando MPU6050: {e}")
 
 try:
     adc = ADC(pi, cs_pin=8, vref=5)
     hardware_status["adc"] = True
 except Exception as e:
     hardware_status["adc"] = False
-    print(f"Error inicializando ADC: {e}")
+    #print(f"Error inicializando ADC: {e}")
+
+try:
+    OUTPUT_PINS = [5, 6, 16, 26]
+    for pin in OUTPUT_PINS:
+        GPIO.setup(pin, GPIO.OUT)
+        GPIO.output(pin, GPIO.LOW)
+except:
+    pass
 
 # Flask app
 app = Flask(__name__)
@@ -103,19 +122,44 @@ pid_prof = PID(0, 0, 0, 0, 0)
 
 pid_mode = 'estabilizar'  # Modo inicial
 
+
+def reboot_raspberry():
+    """Reinicia la Raspberry Pi."""
+    try:
+        print("Comando de reboot enviado.")
+        subprocess.run(["sudo", "reboot"], check=True)
+    except subprocess.CalledProcessError as e:
+        print(f"Error al intentar reiniciar: {e}")
+
+def shutdown_raspberry():
+    """Apaga la Raspberry Pi de forma segura."""
+    try:
+        print("Comando de apagado enviado.")
+        subprocess.run(["sudo", "shutdown", "-h", "now"], check=True)
+    except subprocess.CalledProcessError as e:
+        print(f"Error al intentar apagar: {e}")
+
 def read_depth_sensor():
+    """Lee profundidad del sensor de presión. Retorna 0 si ADC no está disponible."""
+    if not hardware_status.get("adc") or 'adc' not in globals():
+        logging.warning("ADC no disponible para read_depth_sensor")
+        return 0
     
-    voltage = adc.convert_to_voltage(adc.read_channel(0))
-    # Formula del sensor: Vout = 5*(0.009P + 0.04)
-    p_kpa = ((voltage/5.0) - 0.04)/0.009
-    
-    # Ajustar a rango valido del sensor (0-100 kPa)
-    p_kpa = max(0.0, min(p_kpa, 100.0))
-    
-    # Conversiones
-    p_atm = p_kpa / 101.325  # 1 atm = 101.325 kPa
-    profundidad = p_kpa / 9.81  # 1m agua = 9.81 kPa
-    return profundidad
+    try:
+        voltage = adc.convert_to_voltage(adc.read_channel(0))
+        # Formula del sensor: Vout = 5*(0.009P + 0.04)
+        p_kpa = ((voltage/5.0) - 0.04)/0.009
+        
+        # Ajustar a rango valido del sensor (0-100 kPa)
+        p_kpa = max(0.0, min(p_kpa, 100.0))
+        
+        # Conversiones
+        p_atm = p_kpa / 101.325  # 1 atm = 101.325 kPa
+        profundidad = p_kpa / 9.81  # 1m agua = 9.81 kPa
+        return profundidad
+    except Exception as e:
+        logging.error(f"Error al leer sensor de profundidad: {e}")
+        return 0
 
 # Nuevo cache compartido para lecturas rápidas desde la página
 # Siempre leo en backend y cuando solicita mando el último valor en vez de leer en el momento
@@ -167,14 +211,22 @@ def  system_comand_control():
     global right_filter 
     global depth_filter 
     global aux_filter 
-
+    global OUTPUT_PINS
     data = request.get_json()    #Espero que me llegue reboot, o shutdown
-    print("Entre en ", str(data))
-    #Apago salidas digitales [reles] antes de apaga
-    OUTPUT_PINS = [5, 6, 16, 26]
-    for pin in OUTPUT_PINS:
-        GPIO.setup(pin, GPIO.OUT)
-        GPIO.output(pin, GPIO.LOW)
+    
+    if not data:
+        return jsonify({"error": "No valid JSON received"}), 400
+    
+    logging.info(f"Comando del sistema recibido: {data}")
+    
+    #Apago salidas digitales [reles] antes de apagar
+    if hardware_status.get("gpio"):
+        try:
+            for pin in OUTPUT_PINS:
+                GPIO.setup(pin, GPIO.OUT)
+                GPIO.output(pin, GPIO.LOW)
+        except Exception as e:
+            logging.error(f"Error apagando GPIO: {e}")
     
     #Apago los motores [Punto medio] para evitar picos de corriente que puedan romper el motor, loopeo dentro de 0 con los filtros
     
@@ -241,15 +293,21 @@ def get_all_data():
 @app.route("/toggle", methods=["POST"])
 def toggle_pin():
     try:
+        if not hardware_status.get("gpio"):
+            return jsonify({"error": "GPIO no disponible"}), 503
+        
         data = request.json
         pin = data.get("pin")
         if pin not in OUTPUT_PINS:
             return jsonify({"error": "Invalid pin"}), 400
+        
         current_state = GPIO.input(pin)
         new_state = GPIO.HIGH if current_state == GPIO.LOW else GPIO.LOW
         GPIO.output(pin, new_state)
+        logging.info(f"GPIO {pin} toggled to {'ON' if new_state == GPIO.HIGH else 'OFF'}")
         return jsonify({"pin": pin, "state": "on" if new_state == GPIO.HIGH else "off"})
     except Exception as e:
+        logging.error(f"Error en toggle_pin: {e}")
         return jsonify({"error": str(e)}), 500
 
 @app.route('/toggle_pid', methods=['POST'])
@@ -371,8 +429,8 @@ def gamepad_processing_thread():
 def motor_control_thread():
     while True:
         try:
-            with gamepad_data_queue.mutex:
-                current_state = gamepad_state.copy()
+            # Copiar estado del gamepad (sin usar mutex deprecated)
+            current_state = gamepad_state.copy()
             
             #Escalo
             lx = current_state["left_joystick"]["x"]*0.25

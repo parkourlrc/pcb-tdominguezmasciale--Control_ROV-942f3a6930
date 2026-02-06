@@ -402,18 +402,6 @@ document.getElementById('update-pid').addEventListener('click', () => {
         }
     }
 
-    // Funcion original del PID (sin cambios)
-    function togglePid() {
-        fetch('/toggle_pid', { method: 'POST' })
-            .then(response => response.json())
-            .then(data => {
-                const pidStatusText = document.getElementById('pid-status-text');
-                pidStatusText.textContent = data.status === 'on' 
-                    ? 'El PID esta activado' 
-                    : 'El PID esta apagado';
-            })
-            .catch(error => console.error('Error:', error));
-    }
 </script>
     
     <script>
@@ -748,7 +736,7 @@ function updateAllData() {
 }
 
 // Llamar cada 100-200ms en vez de 50ms
-setInterval(updateAllData, 150);
+setInterval(updateAllData, 500);
 updateAllData();
 </script>
 
