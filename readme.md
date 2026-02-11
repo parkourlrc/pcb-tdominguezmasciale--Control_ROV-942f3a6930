@@ -3,7 +3,8 @@
 This project implements a local network-controlled ROV system. It features a web-based control interface, real-time video streaming, depth control via PID, and inertial measurement capabilities. The system is built around a Raspberry Pi 4B as the central processing unit. This project can be run without hardware connections for testing purposes.
 
 <p align="center">
-  <img src="ROV_test.jpeg" alt="ROV Testing in Water" width="600">
+  <img src="ROV_test.jpeg" alt="ROV Testing in Water">
+    <br>
    <em>Build and working ROV running the control system.</em>
 </p>
 
