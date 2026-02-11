@@ -6,6 +6,7 @@ This project implements a local network-controlled ROV system. It features a web
   <img src="ROV_test.jpeg" alt="ROV Testing in Water" width="600">
    <em>Build and working ROV running the control system.</em>
 </p>
+
 # Components and Technologies Used
 
 ## Hardware
