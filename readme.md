@@ -88,12 +88,12 @@ This project implements a local network-controlled ROV system. It features a web
     ```
     This automatically launches the video server and the Flask backend at system startup. The sleep command ensures that the camera and network are ready before starting the processes. It is important to note that the paths used (/home/tobias/...) must be adapted to the file structure of the system where the project is implemented.
 
-    7. **Verify Services at Startup:** This allows checking that the rc.local file executes correctly at startup, including the camera and Flask server.
+7. **Verify Services at Startup:** This allows checking that the rc.local file executes correctly at startup, including the camera and Flask server.
     ```bash
     systemctl status rc-local.service
     ```
 
-    8. **IP Address Assignment**
+8. **IP Address Assignment**
         Configure your router's DHCP settings to assign a static IP to the Raspberry Pi based on its MAC address (e.g., 192.168.0.160).
 
 
