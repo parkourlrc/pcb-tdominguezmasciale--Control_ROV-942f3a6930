@@ -2,6 +2,10 @@
 
 This project implements a local network-controlled ROV system. It features a web-based control interface, real-time video streaming, depth control via PID, and inertial measurement capabilities. The system is built around a Raspberry Pi 4B as the central processing unit. This project can be run without hardware connections for testing purposes.
 
+<p align="center">
+  <img src="ROV_test.jpeg" alt="ROV Testing in Water" width="600">
+   <em>Build and working ROV running the control system.</em>
+</p>
 # Components and Technologies Used
 
 ## Hardware
@@ -87,8 +91,8 @@ This project implements a local network-controlled ROV system. It features a web
     systemctl status rc-local.service
     ```
 
-8. **IP Address Assignment**
-    Configure your router's DHCP settings to assign a static IP to the Raspberry Pi based on its MAC address (e.g., 192.168.0.160).
+    8. **IP Address Assignment**
+        Configure your router's DHCP settings to assign a static IP to the Raspberry Pi based on its MAC address (e.g., 192.168.0.160).
 
 
 After this setup is done, the website will load on power on so we can directly access it via the browser of a device in the same network, in the IP address of the RaspberryPi, in the port 5000.
@@ -142,8 +146,13 @@ Maintaining consistent wiring ensures predictable motor rotation direction:
     ├── static/                # Web static files
     │   ├── css/       
     ├── templates/      
-    │   └── index.html         # HTML + JS
-    └── schematics/            # PCB diagrams and schematics
+    │   └── index.html          # HTML + JS
+    ├── PCB/                    # PCB diagrams and schematics
+    │   └── Modelos3D           # 3D Modeles
+    │   └── PCB.kicad_pcb
+    │   └── PCB.kicad_pcb
+    │   └── PCB.kicad_pcb
+
 ```
 
 # Software Architecture
@@ -156,7 +165,11 @@ This section details the software design of the ROV control system, focusing on 
 
 Although the Flask server and hardware control run on the same **Raspberry Pi 4B**, the system is conceptually divided into three layers to ensure clear separation of responsibilities:
 
-![alt text](HighLevel_Arq.png)
+<p align="center">
+  <img src="HighLevel_Arq.png" " width="600">
+  <br>
+  <em>High-Level Architecture.</em>
+</p>
 
 * **ROV (Logic & Hardware):** Low-level Python scripts interacting with motors, ESCs, and sensors via GPIO, I2C, and SPI.
 * **Server (Flask):** The bridge that manages state, processes requests from the user, and communicates with the hardware layer.
@@ -173,7 +186,17 @@ The backend acts as the brain of the ROV. It manages sensor data acquisition, re
 * **API Management:** Handling HTTP routes for bidirectional data flow.
 * **Streaming:** Integration of `MJPG-Streamer` for low-latency video over IP.
 
-![alt text](Backend.png)
+<p align="center">
+  <img src="Backend.png" " width="600">
+  <br>
+  <em>Backend flow diagram.</em>
+</p>
+
+<p align="center">
+  <img src="Working_PID.png" alt="PID Depth Control Graph" width="600">
+  <br>
+  <em>Real-time visualization of the PID controller maintaining depth stability.</em>
+</p>
 
 #### API Routes
 The following endpoints allow the Frontend to interact with the ROV's logic:
