@@ -245,7 +245,7 @@ async function togglePin(pin) {
     let yButtonPressStart = null;
     const PRESS_DURATION = 2000; // Duracion en milisegundos para el boton Y
 
-    function updateGamepadStatus() {
+    function checkGamepadPidToggle() {
         if (gamepadIndex !== null) {
             const gamepad = navigator.getGamepads()[gamepadIndex];
             if (gamepad) {
@@ -267,7 +267,7 @@ async function togglePin(pin) {
         }
     }
 
-    setInterval(updateGamepadStatus, 100);
+    setInterval(checkGamepadPidToggle, 100);
 
 
 
@@ -488,6 +488,27 @@ function updateAllData() {
             }
         })
         .catch(error => console.error('Error obteniendo datos:', error));
+}
+
+
+function actualizarBarraVertical(idBarra, idValor, valor, min, max) {
+    const barra = document.getElementById(idBarra);
+    const relleno = barra.querySelector('.relleno');
+    const valorElemento = document.getElementById(idValor);
+
+    let porcentaje;
+    if (min < 0 && max > 0) { // Rango +/- (pitch, roll, motores)
+        porcentaje = (valor / (max - min)) * 100;
+        relleno.style.height = Math.abs(porcentaje) + '%';
+        relleno.style.top = porcentaje < 0 ? '50%' : 'auto';
+        relleno.style.bottom = porcentaje >= 0 ? '50%' : 'auto';
+    } else { // Rango positivo (profundidad)
+        porcentaje = ((valor - min) / (max - min)) * 100; // Corregido para rangos positivos
+        relleno.style.height = porcentaje + '%';
+        relleno.style.top = 'auto';
+        relleno.style.bottom = '0';
+    }
+    valorElemento.textContent = valor.toFixed(2);
 }
 
 // Llamar cada 100-200ms en vez de 50ms
