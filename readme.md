@@ -146,14 +146,15 @@ Maintaining consistent wiring ensures predictable motor rotation direction:
     ├── filters.py             # Signal filtering utilities
     ├── mpu6050.py             # IMU interface
     ├── static/                # Web static files
-    │   ├── css/       
+    │   ├── style.css/ 
+        ├── scripts.js/       
     ├── templates/      
-    │   └── index.html          # HTML + JS
+    │   └── index.html          # HTML
     ├── PCB/                    # PCB diagrams and schematics
     │   └── Modelos3D           # 3D Modeles
     │   └── PCB.kicad_pcb
-    │   └── PCB.kicad_pcb
-    │   └── PCB.kicad_pcb
+    │   └── PCB.kicad_pro
+    │   └── PCB.kicad_sch
 
 ```
 
